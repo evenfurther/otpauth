@@ -11,6 +11,7 @@ defmodule OTPAuth do
 
   The issuer will be extracted either from the label prefix or from the extra URI parameter.
   If both are present, they have to be equal or an error will be returned.
+  Returns `:error` for invalid input.
 
   ## Examples
 
@@ -22,26 +23,26 @@ defmodule OTPAuth do
 
   """
   @spec decompose_uri(String.t()) ::
-          {:ok, binary(), String.t(), map()} | {:error, :invalid_uri}
+          {:ok, binary(), String.t(), map()} | :error
   def decompose_uri(uri) when is_binary(uri) do
     with true <- uri =~ ~r"^otpauth://totp/",
          {:ok, uri} <- URI.new(uri),
          ["", label] <- String.split(uri.path, "/"),
-         # Reject empty prefix issuer or empty labels (with or without prefix issuer)
-         false <- label =~ ~r/^(:|$|.*:$)/,
-         query = URI.decode_query(uri.query, %{}, :rfc3986),
-         {secret, query} <- Map.pop(query, "secret"),
-         {:ok, secret} <- Base.decode32(secret, padding: false),
+         raw_query when is_binary(raw_query) <- uri.query,
+         query = URI.decode_query(raw_query, %{}, :rfc3986),
+         {encoded_secret, query} when is_binary(encoded_secret) <- Map.pop(query, "secret"),
+         {:ok, secret} when byte_size(secret) > 0 <-
+           Base.decode32(encoded_secret, padding: false),
          param_issuer <- Map.get(query, "issuer"),
          false <- (param_issuer || "") =~ ":" do
       case String.split(label |> URI.decode(), ":") do
-        [label] when param_issuer != "" ->
+        [label] when label != "" and param_issuer != "" ->
           {:ok, secret, label, query}
 
-        [^param_issuer, label] ->
+        [^param_issuer, label] when param_issuer != "" and label != "" ->
           {:ok, secret, label, query}
 
-        [issuer, label] when is_nil(param_issuer) ->
+        [issuer, label] when is_nil(param_issuer) and issuer != "" and label != "" ->
           {:ok, secret, label, Map.put(query, "issuer", issuer)}
 
         _ ->
