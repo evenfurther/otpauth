@@ -8,6 +8,12 @@ defmodule OTPAuth.MixProject do
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
+      description:
+        "Decode otpauth://totp URIs to extract the secret, account label, and parameters.",
+      package: [
+        licenses: ["Apache-2.0"],
+        links: %{"GitHub" => "https://github.com/evenfurther/otpauth"}
+      ],
 
       # Docs
       name: "OTPAuth",
